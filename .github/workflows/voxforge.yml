@@ -46,6 +46,19 @@ jobs:
         working-directory: src-tauri
         run: cargo clippy -- -D warnings
 
+      - name: Build release binary (downloads ONNX Runtime)
+        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+
+      - name: Smoke test the binary
+        shell: pwsh
+        run: |
+          # The exe statically links ONNX Runtime; if anything is missing
+          # (runtime dll, VC redist), Windows refuses to start it and we
+          # get a non-zero exit code here instead of a broken installer.
+          $p = Start-Process -FilePath "src-tauri\target\release\voxforge.exe" -ArgumentList "--smoke" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "smoke test failed with exit code 0x$('{0:X8}' -f $p.ExitCode)" }
+          Write-Host "smoke ok"
+
       - name: Build installers (MSI + NSIS)
         run: npx tauri build --bundles msi,nsis
 
@@ -57,4 +70,3 @@ jobs:
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
-
